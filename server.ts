@@ -210,6 +210,55 @@ async function createServer(): Promise<void> {
     });
   });
 
+  const ALLOWLISTED_PROJECT_FILES: ReadonlyArray<{ path: string; summary: string }> = [
+    { path: 'main.py', summary: 'Async bot entrypoint, Dispatcher, health server & polling resilience' },
+    { path: 'config.py', summary: 'Environment loader with strict numeric ADMIN_IDS authorization' },
+    { path: 'database/__init__.py', summary: 'Database package exports' },
+    { path: 'database/db.py', summary: 'Async SQLite WAL schema, settings, users, downloads & required_groups CRUD' },
+    { path: 'handlers/__init__.py', summary: 'Handlers package exports' },
+    { path: 'handlers/middlewares.py', summary: 'User registration, ban guard, maintenance mode & force-join lock gate' },
+    { path: 'handlers/start.py', summary: '/start, /help, /stats, /cancel, Verify callback & non-admin /admin denial' },
+    { path: 'handlers/callbacks.py', summary: 'Inline menu buttons & active job cancel handler' },
+    { path: 'handlers/download.py', summary: 'URL detection, metadata preview, quality selection, progress & cleanup' },
+    { path: 'handlers/admin.py', summary: '/admin-only panel, required groups CRUD, custom counts & live settings' },
+    { path: 'keyboards/__init__.py', summary: 'Keyboards package exports' },
+    { path: 'keyboards/inline.py', summary: 'Inline keyboard builders including Verify & ALL/1/2/3 count selector' },
+    { path: 'services/__init__.py', summary: 'Services package exports' },
+    { path: 'services/downloader.py', summary: 'yt-dlp + FFmpeg async media extractor & downloader' },
+    { path: 'services/force_join.py', summary: 'Telegram link normalization & real get_chat_member verification' },
+    { path: 'services/queue_manager.py', summary: 'Concurrency semaphore, pending token store & cancellation registry' },
+    { path: 'services/web_bridge.py', summary: 'JSON CLI bridge for Express console API endpoints' },
+    { path: 'utils/__init__.py', summary: 'Utilities package exports' },
+    { path: 'utils/validators.py', summary: 'Strict TikTok/YouTube URL validation & SSRF protection' },
+    { path: 'utils/formatters.py', summary: 'HTML escaping, byte/duration formatting & progress bar' },
+    { path: 'utils/rate_limiter.py', summary: 'Per-user sliding request cooldown' },
+    { path: 'utils/cleanup.py', summary: 'Isolated temp directory & stale file cleanup' },
+    { path: 'utils/logger.py', summary: 'Structured stdout logging setup' },
+    { path: 'requirements.txt', summary: 'Pinned Python dependencies compatible with Python 3.11+' },
+    { path: '.env.example', summary: 'Environment variable template (no real secrets)' },
+    { path: 'README.md', summary: 'Setup, BotFather & VPS systemd deployment guide' },
+    { path: 'tests/test_bot_workflow.py', summary: 'Automated unit & integration workflow tests' },
+  ];
+
+  app.get('/api/project-files', (_req, res) => {
+    const files: Array<{ path: string; summary: string; content: string }> = [];
+    for (const entry of ALLOWLISTED_PROJECT_FILES) {
+      const fullPath = path.resolve(__dirname, entry.path);
+      if (!fullPath.startsWith(__dirname + path.sep)) continue;
+      if (!fs.existsSync(fullPath)) continue;
+      try {
+        files.push({
+          path: entry.path,
+          summary: entry.summary,
+          content: fs.readFileSync(fullPath, 'utf8'),
+        });
+      } catch {
+        // Skip unreadable entry
+      }
+    }
+    res.json({ ok: true, files });
+  });
+
   app.get('/api/bot-status', async (_req, res) => {
     let liveBotName = 'SA DARK DOWNLOADER';
     try {

@@ -1,26 +1,60 @@
-import { useMemo, useState } from 'react';
-import { Check, Copy, FileCode2, Search } from 'lucide-react';
-import { PROJECT_FILES, type ProjectFile } from '../data/projectFiles';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, FileCode2, Loader2, Search } from 'lucide-react';
+
+export interface ProjectFile {
+  path: string;
+  summary: string;
+  content: string;
+}
 
 export default function CodeExplorer() {
-  const [selectedPath, setSelectedPath] = useState<string>(PROJECT_FILES[0].path);
+  const [files, setFiles] = useState<ProjectFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string>('');
   const [query, setQuery] = useState('');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetch('/api/project-files')
+      .then((resp) => resp.json())
+      .then((json: { ok?: boolean; files?: ProjectFile[] }) => {
+        if (!active) return;
+        if (json.ok && Array.isArray(json.files) && json.files.length > 0) {
+          setFiles(json.files);
+          setSelectedPath(json.files[0].path);
+        } else {
+          setError('No project files were returned by the server.');
+        }
+      })
+      .catch(() => {
+        if (active) setError('Could not load project files from server.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filteredFiles = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return PROJECT_FILES;
-    return PROJECT_FILES.filter(
+    if (!q) return files;
+    return files.filter(
       (f) =>
         f.path.toLowerCase().includes(q) ||
         f.summary.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [files, query]);
 
-  const activeFile: ProjectFile =
-    PROJECT_FILES.find((f) => f.path === selectedPath) ?? PROJECT_FILES[0];
+  const activeFile: ProjectFile | undefined =
+    files.find((f) => f.path === selectedPath) ?? files[0];
 
   const handleCopy = async () => {
+    if (!activeFile) return;
     try {
       await navigator.clipboard.writeText(activeFile.content);
       setCopiedPath(activeFile.path);
@@ -29,6 +63,23 @@ export default function CodeExplorer() {
       // Clipboard blocked in restricted context
     }
   };
+
+  if (loading) {
+    return (
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        Loading project files...
+      </div>
+    );
+  }
+
+  if (error || !activeFile) {
+    return (
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-sm text-slate-400">
+        {error || 'No project files available.'}
+      </div>
+    );
+  }
 
   const lineCount = activeFile.content.split('\n').length;
 
@@ -95,7 +146,7 @@ export default function CodeExplorer() {
           </div>
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={() => void handleCopy()}
             className="px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             {copiedPath === activeFile.path ? (

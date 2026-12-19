@@ -1,16 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import TelegramSimulator from './components/TelegramSimulator';
 import AdminSettingsPanel from './components/AdminSettingsPanel';
 import CodeExplorer from './components/CodeExplorer';
 import DeploymentGuide from './components/DeploymentGuide';
-import { PROJECT_FILES } from './data/projectFiles';
 
 type TabId = 'simulator' | 'admin' | 'files' | 'deploy';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('simulator');
   const [copiedDeploy, setCopiedDeploy] = useState(false);
+  const [projectFileCount, setProjectFileCount] = useState<number>(27);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/project-files')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; files?: unknown[] } | null) => {
+        if (active && data?.ok && Array.isArray(data.files)) {
+          setProjectFileCount(data.files.length);
+        }
+      })
+      .catch(() => {
+        // Keep default count on transient error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCopyQuickInstall = async () => {
     const cmd =
@@ -123,7 +140,7 @@ export default function App() {
             <div>
               <div className="text-xs text-slate-400">Project Files</div>
               <div className="mt-1 text-xl font-mono font-semibold text-slate-100 tabular-nums">
-                {PROJECT_FILES.length}
+                {projectFileCount}
               </div>
             </div>
             <div>
