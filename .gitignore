@@ -7,7 +7,7 @@ coverage/
 .env*
 !.env.example
 .venv/
-data/
-temp_downloads/
+/data/
+/temp_downloads/
 __pycache__/
 *.pyc
