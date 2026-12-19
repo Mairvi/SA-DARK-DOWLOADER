@@ -1,0 +1,6 @@
+{
+  "name": "SAHIL OFFICIAL DOWNLOADER",
+  "description": "Production-ready Telegram Video Downloader Bot for TikTok and YouTube powered by aiogram 3.x, yt-dlp, FFmpeg, and SQLite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

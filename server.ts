@@ -1,0 +1,286 @@
+import 'dotenv/config';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { execFile, spawn, type ChildProcess } from 'child_process';
+import { promisify } from 'util';
+import { fileURLToPath } from 'url';
+
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PORT = Number(process.env.PORT || 3000);
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+let botProcess: ChildProcess | null = null;
+let botStatus: 'starting' | 'running' | 'stopped' | 'error' = 'stopped';
+let botUsername: string | null = null;
+let lastBotExitCode: number | null = null;
+let lastBotError = '';
+let restartTimer: NodeJS.Timeout | null = null;
+let shuttingDown = false;
+
+function resolvePythonExecutable(): string {
+  const venvPython = path.join(__dirname, '.venv', 'bin', 'python');
+  if (fs.existsSync(venvPython)) {
+    return venvPython;
+  }
+  return 'python3';
+}
+
+async function fetchBotIdentity(): Promise<void> {
+  const token = (process.env.BOT_TOKEN || '').trim();
+  if (!token || token === 'YOUR_TELEGRAM_BOT_TOKEN_HERE') return;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+    const data = (await resp.json()) as { ok?: boolean; result?: { username?: string } };
+    if (data.ok && data.result?.username) {
+      botUsername = `@${data.result.username}`;
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function runBridgeCommand<T>(args: string[], timeoutMs = 120000): Promise<{ ok: boolean; data?: T; error?: string }> {
+  const pythonBin = resolvePythonExecutable();
+  const bridgeScript = path.join(__dirname, 'services', 'web_bridge.py');
+  try {
+    const { stdout } = await execFileAsync(pythonBin, [bridgeScript, ...args], {
+      cwd: __dirname,
+      timeout: timeoutMs,
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    const lines = stdout.trim().split('\n').filter(Boolean);
+    const lastLine = lines[lines.length - 1] || '{}';
+    return JSON.parse(lastLine);
+  } catch (err: unknown) {
+    const execErr = err as { stdout?: string; stderr?: string; message?: string };
+    const out = (execErr.stdout || '').trim();
+    if (out) {
+      const lines = out.split('\n').filter(Boolean);
+      try {
+        return JSON.parse(lines[lines.length - 1]);
+      } catch {
+        // fallback below
+      }
+    }
+    return {
+      ok: false,
+      error: execErr.stderr?.trim() || execErr.message || 'Execution failed.',
+    };
+  }
+}
+
+function startTelegramBot(): void {
+  if (shuttingDown || botProcess) {
+    return;
+  }
+
+  const token = (process.env.BOT_TOKEN || '').trim();
+  if (!token || token === 'YOUR_TELEGRAM_BOT_TOKEN_HERE') {
+    botStatus = 'stopped';
+    lastBotError = 'BOT_TOKEN is not configured in .env';
+    console.warn('[bot-supervisor] BOT_TOKEN not configured; skipping bot startup.');
+    return;
+  }
+
+  const pythonBin = resolvePythonExecutable();
+  const mainScript = path.join(__dirname, 'main.py');
+
+  botStatus = 'starting';
+  lastBotError = '';
+
+  const child = spawn(pythonBin, [mainScript], {
+    cwd: __dirname,
+    env: {
+      ...process.env,
+      PYTHONUNBUFFERED: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  botProcess = child;
+
+  child.stdout?.on('data', (chunk: Buffer) => {
+    const line = chunk.toString('utf8').trim();
+    if (!line) return;
+    if (line.includes('Bot polling started successfully')) {
+      botStatus = 'running';
+    }
+    console.log(`[telegram-bot] ${line}`);
+  });
+
+  child.stderr?.on('data', (chunk: Buffer) => {
+    const line = chunk.toString('utf8').trim();
+    if (!line) return;
+    lastBotError = line.slice(-300);
+    console.error(`[telegram-bot:err] ${line}`);
+  });
+
+  child.on('exit', (code) => {
+    botProcess = null;
+    lastBotExitCode = code;
+    if (shuttingDown) {
+      botStatus = 'stopped';
+      return;
+    }
+    botStatus = code === 0 ? 'stopped' : 'error';
+    console.warn(`[bot-supervisor] Telegram bot exited with code ${code}. Restarting in 5s...`);
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      startTelegramBot();
+    }, 5000);
+  });
+}
+
+function stopTelegramBot(): void {
+  shuttingDown = true;
+  if (restartTimer) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+  }
+  if (botProcess && !botProcess.killed) {
+    botProcess.kill('SIGTERM');
+  }
+}
+
+async function createServer(): Promise<void> {
+  const app = express();
+  app.use(express.json());
+
+  app.get('/api/bot-status', (_req, res) => {
+    res.json({
+      botName: process.env.BOT_NAME || 'SAHIL OFFICIAL DOWNLOADER',
+      botUsername,
+      status: botStatus,
+      adminIds: (process.env.ADMIN_IDS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      adminUsernames: (process.env.ADMIN_USERNAMES || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      lastExitCode: lastBotExitCode,
+      lastError: lastBotError || null,
+    });
+  });
+
+  app.post('/api/inspect', async (req, res) => {
+    const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!url) {
+      res.status(400).json({ ok: false, error: 'Please provide a TikTok or YouTube URL.' });
+      return;
+    }
+    const result = await runBridgeCommand(['inspect', url], 45000);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.get('/api/download', async (req, res) => {
+    const url = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const quality = typeof req.query.quality === 'string' ? req.query.quality.trim() : '';
+    if (!url || !quality || !/^[a-z0-9_]+$/i.test(quality)) {
+      res.status(400).json({ ok: false, error: 'Valid url and quality parameters are required.' });
+      return;
+    }
+
+    const result = await runBridgeCommand<{
+      file_path: string;
+      job_dir: string;
+      file_name: string;
+      title: string;
+      is_audio: boolean;
+    }>(['download', url, quality], 180000);
+
+    if (!result.ok || !result.data) {
+      res.status(400).json({ ok: false, error: result.error || 'Download failed.' });
+      return;
+    }
+
+    const { file_path, job_dir, title, is_audio } = result.data;
+    const ext = path.extname(file_path) || (is_audio ? '.mp3' : '.mp4');
+    const safeBase = (title || 'sahil_download')
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '_')
+      .slice(0, 60) || 'sahil_download';
+
+    const cleanup = () => {
+      fs.rm(job_dir, { recursive: true, force: true }, () => {});
+    };
+
+    res.download(file_path, `${safeBase}${ext}`, (err) => {
+      cleanup();
+      if (err && !res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Failed to stream downloaded file.' });
+      }
+    });
+  });
+
+  app.get('/api/admin-stats', async (_req, res) => {
+    const result = await runBridgeCommand(['stats'], 15000);
+    res.status(result.ok ? 200 : 500).json(result);
+  });
+
+  app.get('/api/admin/config', async (_req, res) => {
+    const result = await runBridgeCommand(['config_get'], 15000);
+    res.status(result.ok ? 200 : 500).json(result);
+  });
+
+  app.put('/api/admin/settings', async (req, res) => {
+    const result = await runBridgeCommand(['settings_save', JSON.stringify(req.body || {})], 15000);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post('/api/admin/groups', async (req, res) => {
+    const result = await runBridgeCommand(['group_add', JSON.stringify(req.body || {})], 15000);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.put('/api/admin/groups/:id', async (req, res) => {
+    const id = String(req.params.id || '');
+    const result = await runBridgeCommand(['group_update', id, JSON.stringify(req.body || {})], 15000);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.delete('/api/admin/groups/:id', async (req, res) => {
+    const id = String(req.params.id || '');
+    const result = await runBridgeCommand(['group_delete', id], 15000);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.join(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[server] SAHIL OFFICIAL DOWNLOADER console listening on port ${PORT}`);
+    void fetchBotIdentity();
+    startTelegramBot();
+  });
+
+  const handleShutdown = () => {
+    stopTelegramBot();
+    server.close(() => process.exit(0));
+  };
+
+  process.on('SIGINT', handleShutdown);
+  process.on('SIGTERM', handleShutdown);
+}
+
+createServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});
