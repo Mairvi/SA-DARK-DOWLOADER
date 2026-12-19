@@ -1,4 +1,4 @@
-"""Utility helpers for SAHIL OFFICIAL DOWNLOADER."""
+"""Utility helpers for SA DARK DOWNLOADER."""
 
 from utils.cleanup import cleanup_job_directory, cleanup_stale_temp_dirs
 from utils.formatters import (

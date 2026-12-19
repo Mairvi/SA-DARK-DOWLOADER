@@ -1,4 +1,4 @@
-"""Telegram update handlers for SAHIL OFFICIAL DOWNLOADER."""
+"""Telegram update handlers for SA DARK DOWNLOADER."""
 
 from handlers.admin import router as admin_router
 from handlers.callbacks import router as callbacks_router

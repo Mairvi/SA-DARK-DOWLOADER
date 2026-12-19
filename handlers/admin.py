@@ -40,11 +40,11 @@ logger = logging.getLogger(__name__)
 
 
 class AdminFilter(BaseFilter):
-    """Allows access strictly to configured ADMIN_IDS and ADMIN_USERNAMES."""
+    """Allows access strictly to the authorized numeric Telegram ADMIN_IDS."""
 
     async def __call__(self, event: Message | CallbackQuery, config: BotConfig) -> bool:
         user = event.from_user
-        return bool(user and config.is_admin(user.id, user.username))
+        return bool(user and config.is_admin(user.id))
 
 
 class AdminStates(StatesGroup):
@@ -199,90 +199,6 @@ async def cmd_admin(
     await message.answer(
         text,
         reply_markup=admin_panel_keyboard(maintenance_mode=stats.maintenance_mode),
-    )
-
-
-@router.message(Command("groups"))
-async def cmd_groups(message: Message, state: FSMContext, db: Database) -> None:
-    await state.clear()
-    text, groups, gate_enabled, req_count = await _render_groups_overview(db)
-    await message.answer(
-        text,
-        reply_markup=groups_manager_keyboard(
-            groups,
-            force_join_enabled=gate_enabled,
-            required_group_count=req_count,
-        ),
-        disable_web_page_preview=True,
-    )
-
-
-@router.message(Command("settings"))
-async def cmd_settings(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    config: BotConfig,
-) -> None:
-    await state.clear()
-    settings = await db.get_bot_settings(config)
-    await message.answer(
-        _build_settings_overview_text(settings),
-        reply_markup=bot_settings_keyboard(settings),
-    )
-
-
-@router.message(Command("maintenance"))
-async def cmd_maintenance(message: Message, db: Database) -> None:
-    current = await db.get_maintenance_mode()
-    updated = await db.set_maintenance_mode(not current)
-    label = "ENABLED 🔧" if updated else "DISABLED ✅"
-    await message.answer(
-        f"Maintenance mode is now <b>{label}</b>.",
-        reply_markup=back_to_admin_keyboard(),
-    )
-
-
-@router.message(Command("ban"))
-async def cmd_ban(message: Message, db: Database, config: BotConfig) -> None:
-    parts = (message.text or "").split(maxsplit=2)
-    if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
-        await message.answer("Usage: <code>/ban &lt;user_id&gt; [optional reason]</code>")
-        return
-    target_id = int(parts[1])
-    if target_id in config.admin_ids:
-        await message.answer("⚠️ Cannot ban an administrator.")
-        return
-    reason = parts[2].strip() if len(parts) > 2 else "Banned by administrator"
-    await db.set_user_ban(target_id, True, reason=reason)
-    await message.answer(
-        f"🚫 User <code>{target_id}</code> has been <b>banned</b>.\nReason: <i>{escape_html(reason)}</i>",
-        reply_markup=back_to_admin_keyboard(),
-    )
-
-
-@router.message(Command("unban"))
-async def cmd_unban(message: Message, db: Database) -> None:
-    parts = (message.text or "").split(maxsplit=1)
-    if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
-        await message.answer("Usage: <code>/unban &lt;user_id&gt;</code>")
-        return
-    target_id = int(parts[1])
-    await db.set_user_ban(target_id, False, reason=None)
-    await message.answer(
-        f"✅ User <code>{target_id}</code> has been <b>unbanned</b>.",
-        reply_markup=back_to_admin_keyboard(),
-    )
-
-
-@router.message(Command("broadcast"))
-async def cmd_broadcast(message: Message, state: FSMContext) -> None:
-    await state.set_state(AdminStates.waiting_broadcast_message)
-    await message.answer(
-        "📢 <b>Broadcast Composer</b>\n\n"
-        "Send the text, photo, or video message you want to broadcast to all active users.\n"
-        "Send /cancel at any time to abort.",
-        reply_markup=back_to_admin_keyboard(),
     )
 
 
@@ -884,7 +800,7 @@ async def cb_recent_users(callback: CallbackQuery, db: Database) -> None:
             lines.append(
                 f"{status_flag} <code>{u.user_id}</code> · {escape_html(u.full_name[:28])} ({escape_html(handle)})"
             )
-        lines.append("\n<i>Use Ban / Unban buttons or /ban &lt;id&gt; and /unban &lt;id&gt;.</i>")
+        lines.append("\n<i>Use the Ban / Unban buttons inside /admin to manage user access.</i>")
         text = "\n".join(lines)
     if callback.message:
         await callback.message.edit_text(text, reply_markup=back_to_admin_keyboard())

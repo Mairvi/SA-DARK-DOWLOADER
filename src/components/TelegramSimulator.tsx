@@ -59,7 +59,7 @@ interface ChatItem {
   buttons?: InlineButton[][];
 }
 
-const WELCOME_TEXT = `👋 Welcome to SAHIL OFFICIAL DOWNLOADER!
+const WELCOME_TEXT = `👋 Welcome to SA DARK DOWNLOADER!
 
 🎬 Download TikTok & YouTube videos easily.
 ⚡ Fast processing
@@ -359,7 +359,7 @@ export default function TelegramSimulator() {
           '1. Message your live Telegram bot directly or paste a link here.\n' +
           '2. Inspect real Title, Creator, Duration, and sizes.\n' +
           '3. Select your quality or MP3 audio.\n' +
-          '4. Admin commands (/admin, /ban, /unban, /broadcast, /maintenance) are locked to TELE ID 7666927782 (@sahilmairvi).',
+          '4. Admin panel is accessible via /admin only for TELE ID 7666927782.',
         buttons: [[{ id: 'bk', label: '⬅️ Back to Menu', action: 'menu:home' }]],
       });
       return;
@@ -370,9 +370,9 @@ export default function TelegramSimulator() {
         sender: 'bot',
         text:
           '👨‍💻 Developer Information\n\n' +
-          '• Bot Name: SAHIL OFFICIAL DOWNLOADER\n' +
+          '• Bot Name: SA DARK DOWNLOADER\n' +
           '• Admin ID: 7666927782\n' +
-          '• Username: @sahilmairvi\n' +
+          '• Access: /admin (ID-locked)\n' +
           '• Engine: aiogram 3.17 · yt-dlp · FFmpeg · SQLite',
         buttons: [[{ id: 'bk', label: '⬅️ Back to Menu', action: 'menu:home' }]],
       });
@@ -422,7 +422,7 @@ export default function TelegramSimulator() {
               >
                 {botStatus?.status === 'running' ? 'Running Live' : botStatus?.status || 'Checking'}
               </span>{' '}
-              · Admin: 7666927782 (@sahilmairvi)
+              · Admin: 7666927782 (/admin only)
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -583,10 +583,8 @@ export default function TelegramSimulator() {
               </span>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <span className="text-slate-300">Allowed Admin Username</span>
-              <span className="font-mono text-slate-200">
-                {botStatus?.adminUsernames.map((u) => `@${u}`).join(', ') || '@sahilmairvi'}
-              </span>
+              <span className="text-slate-300">Admin Access</span>
+              <span className="font-mono text-slate-200">/admin only (ID)</span>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
               <span className="text-slate-300">Media Engine</span>

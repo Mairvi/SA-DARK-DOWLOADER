@@ -1,4 +1,4 @@
-# SAHIL OFFICIAL DOWNLOADER
+# SA DARK DOWNLOADER
 
 Production-ready Telegram Video Downloader Bot built with **Python 3.11+**, **aiogram 3.x**, **yt-dlp**, **FFmpeg**, and **SQLite (`aiosqlite`)**.
 
@@ -56,7 +56,7 @@ Production-ready Telegram Video Downloader Bot built with **Python 3.11+**, **ai
 
 1. Open Telegram and message **[@BotFather](https://t.me/BotFather)**.
 2. Send `/newbot` and follow the prompts:
-   - Display name: `SAHIL OFFICIAL DOWNLOADER`
+   - Display name: `SA DARK DOWNLOADER`
    - Username: e.g. `SahilOfficialDownloaderBot` (must end in `bot`).
 3. Copy the HTTP API Token returned by BotFather.
 4. Find your numeric Telegram User ID by messaging **[@userinfobot](https://t.me/userinfobot)**.
@@ -68,7 +68,7 @@ Production-ready Telegram Video Downloader Bot built with **Python 3.11+**, **ai
    ```env
    BOT_TOKEN="YOUR_TELEGRAM_BOT_TOKEN_HERE"
    ADMIN_IDS="7666927782"
-   ADMIN_USERNAMES="sahilmairvi"
+   ADMIN_USERNAMES=""
    ```
 
 ---
@@ -126,7 +126,7 @@ python main.py
 4. Create `/etc/systemd/system/sahil-downloader.service`:
    ```ini
    [Unit]
-   Description=SAHIL OFFICIAL DOWNLOADER Telegram Bot
+   Description=SA DARK DOWNLOADER Telegram Bot
    After=network-online.target
    Wants=network-online.target
 

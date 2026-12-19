@@ -22,7 +22,7 @@ from utils.formatters import escape_html, format_bytes
 router = Router(name="start_commands")
 
 WELCOME_TEXT = (
-    "👋 Welcome to SAHIL OFFICIAL DOWNLOADER!\n\n"
+    "👋 Welcome to SA DARK DOWNLOADER!\n\n"
     "🎬 Download TikTok & YouTube videos easily.\n"
     "⚡ Fast processing\n"
     "🔥 High-quality downloads\n"
@@ -116,7 +116,7 @@ async def cb_verify_force_join(
         return
 
     await callback.answer(
-        f"Please join the required group(s) first ({check.joined_count}/{check.required_count} joined).",
+        f"❌ Not verified yet! Joined {check.joined_count}/{check.required_count} required group(s). Please join the missing group(s) and tap Verify again.",
         show_alert=True,
     )
     if callback.message is not None:
@@ -180,3 +180,9 @@ async def cmd_cancel(
             "ℹ️ There is no active download to cancel. Send any TikTok or YouTube link anytime!",
             reply_markup=main_menu_keyboard(is_admin=is_admin),
         )
+
+
+@router.message(Command("admin"))
+async def cmd_admin_denied(message: Message) -> None:
+    """Explicitly deny /admin for anyone whose Telegram ID is not authorized."""
+    await message.answer("⛔ <b>Access Denied</b>\n\nThe <code>/admin</code> panel is restricted to the authorized bot owner only.")

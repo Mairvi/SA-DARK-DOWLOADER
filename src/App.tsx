@@ -36,7 +36,7 @@ export default function App() {
             }}
             className="text-base font-display font-bold tracking-tight text-slate-100 whitespace-nowrap shrink-0"
           >
-            SAHIL OFFICIAL DOWNLOADER
+            SA DARK DOWNLOADER
           </a>
 
           <nav className="flex items-center gap-6 text-sm font-medium">
@@ -129,7 +129,7 @@ export default function App() {
             <div>
               <div className="text-xs text-slate-400">Workflow Tests</div>
               <div className="mt-1 text-xl font-mono font-semibold text-emerald-400 tabular-nums">
-                12 / 12
+                13 / 13
               </div>
             </div>
             <div>

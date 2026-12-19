@@ -34,7 +34,7 @@ class UserContextMiddleware(BaseMiddleware):
         if tg_user is None or tg_user.is_bot:
             return await handler(event, data)
 
-        is_admin = self._config.is_admin(tg_user.id, tg_user.username)
+        is_admin = self._config.is_admin(tg_user.id)
         data["is_admin"] = is_admin
 
         bot_settings = await self._db.get_bot_settings(self._config)

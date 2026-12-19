@@ -1,4 +1,4 @@
-"""Automated workflow tests for SAHIL OFFICIAL DOWNLOADER.
+"""Automated workflow tests for SA DARK DOWNLOADER.
 
 Tests URL validation, rate limiting, queue concurrency & cancellation,
 temporary file cleanup, FFmpeg remuxing, and downloader option building.
@@ -512,6 +512,59 @@ class TestForceJoinAndSettings(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(await db.list_required_groups()), 1)
 
             await db.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    async def test_admin_id_only_and_sa_dark_branding(self) -> None:
+        from database.db import DEFAULT_FORCE_JOIN_MESSAGE, DEFAULT_WELCOME_MESSAGE, Database
+        from keyboards.inline import force_join_keyboard, required_count_keyboard
+        from services.force_join import JoinCheckResult
+
+        self.assertIn("SA DARK DOWNLOADER", DEFAULT_WELCOME_MESSAGE)
+        self.assertIn("SA DARK DOWNLOADER", DEFAULT_FORCE_JOIN_MESSAGE)
+        self.assertIn("Verify", DEFAULT_FORCE_JOIN_MESSAGE)
+
+        cfg = load_config(require_token=False)
+        object.__setattr__(cfg, "admin_ids", (7666927782,))
+        object.__setattr__(cfg, "admin_usernames", ("someone_else",))
+        # Strictly checks numeric Telegram user ID only
+        self.assertTrue(cfg.is_admin(7666927782, "any_username"))
+        self.assertTrue(cfg.is_admin(7666927782, None))
+        self.assertFalse(cfg.is_admin(123456789, "sahilmairvi"))
+
+        # Confirm only /admin is registered as a Command on admin_router
+        admin_src = (PROJECT_ROOT / "handlers" / "admin.py").read_text(encoding="utf-8")
+        self.assertIn('Command("admin")', admin_src)
+        for old_cmd in ("groups", "settings", "maintenance", "ban", "unban", "broadcast"):
+            self.assertNotIn(f'Command("{old_cmd}")', admin_src)
+
+        # Confirm required_count_keyboard always exposes ALL, 1, 2, 3
+        rk = required_count_keyboard(total_enabled=1, current_count=2)
+        labels = [btn.text for row in rk.inline_keyboard for btn in row]
+        self.assertTrue(any("ALL" in lbl for lbl in labels))
+        self.assertTrue(any("1" in lbl for lbl in labels))
+        self.assertTrue(any("2" in lbl for lbl in labels))
+        self.assertTrue(any("3" in lbl for lbl in labels))
+
+        # Confirm force_join_keyboard includes Verify button
+        tmp = Path(tempfile.mkdtemp(prefix="sahil_kb_"))
+        try:
+            db = Database(tmp / "kb.db")
+            await db.connect()
+            settings = await db.get_bot_settings(cfg)
+            await db.close()
+            fjk = force_join_keyboard(
+                JoinCheckResult(
+                    unlocked=False,
+                    required_count=1,
+                    joined_count=0,
+                    total_enabled=1,
+                    statuses=(),
+                    settings=settings,
+                )
+            )
+            verify_labels = [btn.text for row in fjk.inline_keyboard for btn in row]
+            self.assertTrue(any("Verify" in lbl for lbl in verify_labels))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

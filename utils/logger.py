@@ -1,4 +1,4 @@
-"""Structured logging setup for SAHIL OFFICIAL DOWNLOADER."""
+"""Structured logging setup for SA DARK DOWNLOADER."""
 
 from __future__ import annotations
 

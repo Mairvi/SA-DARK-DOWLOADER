@@ -59,8 +59,8 @@ export default function DeploymentGuide() {
 
   const generatedEnv = `BOT_TOKEN="${botToken.trim() || 'YOUR_TELEGRAM_BOT_TOKEN_HERE'}"
 ADMIN_IDS="${adminId.trim() || '7666927782'}"
-ADMIN_USERNAMES="${devUsername.trim().replace(/^@/, '') || 'sahilmairvi'}"
-BOT_NAME="SAHIL OFFICIAL DOWNLOADER"
+ADMIN_USERNAMES=""
+BOT_NAME="SA DARK DOWNLOADER"
 DEVELOPER_USERNAME="${devUsername.trim() || '@sahilmairvi'}"
 SUPPORT_CONTACT="${devUsername.trim() || '@sahilmairvi'}"
 DATABASE_PATH="data/bot.db"
@@ -141,10 +141,10 @@ python main.py`}
 
         <CommandBlock
           title="04. Production VPS Systemd Service"
-          description="Keep SAHIL OFFICIAL DOWNLOADER running 24/7 with automatic restarts."
+          description="Keep SA DARK DOWNLOADER running 24/7 with automatic restarts."
           code={`sudo tee /etc/systemd/system/sahil-downloader.service > /dev/null <<'EOF'
 [Unit]
-Description=SAHIL OFFICIAL DOWNLOADER Telegram Bot
+Description=SA DARK DOWNLOADER Telegram Bot
 After=network-online.target
 Wants=network-online.target
 

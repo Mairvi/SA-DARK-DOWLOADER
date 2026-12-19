@@ -1,4 +1,4 @@
-"""Inline keyboards and callback data schemas for SAHIL OFFICIAL DOWNLOADER."""
+"""Inline keyboards and callback data schemas for SA DARK DOWNLOADER."""
 
 from keyboards.inline import (
     ActiveJobCallback,

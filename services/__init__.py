@@ -1,4 +1,4 @@
-"""Download, queue, and force-join services for SAHIL OFFICIAL DOWNLOADER."""
+"""Download, queue, and force-join services for SA DARK DOWNLOADER."""
 
 from services.downloader import (
     DownloadCancelledError,

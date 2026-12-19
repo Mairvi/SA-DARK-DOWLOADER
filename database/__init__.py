@@ -1,4 +1,4 @@
-"""Database package for SAHIL OFFICIAL DOWNLOADER."""
+"""Database package for SA DARK DOWNLOADER."""
 
 from database.db import (
     AdminStats,

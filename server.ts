@@ -18,18 +18,38 @@ let botUsername: string | null = null;
 let lastBotExitCode: number | null = null;
 let lastBotError = '';
 let restartTimer: NodeJS.Timeout | null = null;
+let restartAttempt = 0;
 let shuttingDown = false;
+let fatalConfigError = false;
+const SERVER_STARTED_AT = Date.now();
+
+function cleanEnvValue(value: string | undefined): string {
+  const trimmed = (value || '').trim();
+  if (
+    trimmed.length >= 2 &&
+    trimmed[0] === trimmed[trimmed.length - 1] &&
+    (trimmed[0] === '"' || trimmed[0] === "'")
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
 function resolvePythonExecutable(): string {
-  const venvPython = path.join(__dirname, '.venv', 'bin', 'python');
-  if (fs.existsSync(venvPython)) {
-    return venvPython;
+  const candidates = [
+    path.join(__dirname, '.venv', 'bin', 'python'),
+    path.join(__dirname, '.venv', 'bin', 'python3'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
   }
   return 'python3';
 }
 
 async function fetchBotIdentity(): Promise<void> {
-  const token = (process.env.BOT_TOKEN || '').trim();
+  const token = cleanEnvValue(process.env.BOT_TOKEN);
   if (!token || token === 'YOUR_TELEGRAM_BOT_TOKEN_HERE') return;
   try {
     const resp = await fetch(`https://api.telegram.org/bot${token}/getMe`);
@@ -73,14 +93,14 @@ async function runBridgeCommand<T>(args: string[], timeoutMs = 120000): Promise<
 }
 
 function startTelegramBot(): void {
-  if (shuttingDown || botProcess) {
+  if (shuttingDown || botProcess || fatalConfigError) {
     return;
   }
 
-  const token = (process.env.BOT_TOKEN || '').trim();
+  const token = cleanEnvValue(process.env.BOT_TOKEN);
   if (!token || token === 'YOUR_TELEGRAM_BOT_TOKEN_HERE') {
     botStatus = 'stopped';
-    lastBotError = 'BOT_TOKEN is not configured in .env';
+    lastBotError = 'BOT_TOKEN is not configured in .env or Railway Variables';
     console.warn('[bot-supervisor] BOT_TOKEN not configured; skipping bot startup.');
     return;
   }
@@ -91,22 +111,44 @@ function startTelegramBot(): void {
   botStatus = 'starting';
   lastBotError = '';
 
-  const child = spawn(pythonBin, [mainScript], {
-    cwd: __dirname,
-    env: {
-      ...process.env,
-      PYTHONUNBUFFERED: '1',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  let child: ChildProcess;
+  try {
+    child = spawn(pythonBin, [mainScript], {
+      cwd: __dirname,
+      env: {
+        ...process.env,
+        BOT_TOKEN: token,
+        PYTHONUNBUFFERED: '1',
+        DISABLE_BOT_HEALTH_SERVER: '1',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    botStatus = 'error';
+    lastBotError = err instanceof Error ? err.message : String(err);
+    console.error('[bot-supervisor] Failed to spawn Python bot:', lastBotError);
+    return;
+  }
 
   botProcess = child;
+
+  child.on('error', (err) => {
+    botProcess = null;
+    botStatus = 'error';
+    lastBotError = `Failed to launch ${pythonBin}: ${err.message}`;
+    console.error(`[bot-supervisor] ${lastBotError}`);
+  });
 
   child.stdout?.on('data', (chunk: Buffer) => {
     const line = chunk.toString('utf8').trim();
     if (!line) return;
     if (line.includes('Bot polling started successfully')) {
       botStatus = 'running';
+      restartAttempt = 0;
+    }
+    if (line.includes('401 Unauthorized')) {
+      fatalConfigError = true;
+      lastBotError = 'Telegram rejected BOT_TOKEN (401 Unauthorized). Check Railway Variables.';
     }
     console.log(`[telegram-bot] ${line}`);
   });
@@ -115,6 +157,9 @@ function startTelegramBot(): void {
     const line = chunk.toString('utf8').trim();
     if (!line) return;
     lastBotError = line.slice(-300);
+    if (line.includes('401 Unauthorized') || line.includes('BOT_TOKEN is missing')) {
+      fatalConfigError = true;
+    }
     console.error(`[telegram-bot:err] ${line}`);
   });
 
@@ -125,12 +170,19 @@ function startTelegramBot(): void {
       botStatus = 'stopped';
       return;
     }
+    if (fatalConfigError) {
+      botStatus = 'error';
+      console.error('[bot-supervisor] Fatal BOT_TOKEN error detected; halting automatic restarts.');
+      return;
+    }
     botStatus = code === 0 ? 'stopped' : 'error';
-    console.warn(`[bot-supervisor] Telegram bot exited with code ${code}. Restarting in 5s...`);
+    const delayMs = Math.min(5000 * Math.pow(2, restartAttempt), 60000);
+    restartAttempt += 1;
+    console.warn(`[bot-supervisor] Telegram bot exited with code ${code}. Restarting in ${Math.round(delayMs / 1000)}s...`);
     restartTimer = setTimeout(() => {
       restartTimer = null;
       startTelegramBot();
-    }, 5000);
+    }, delayMs);
   });
 }
 
@@ -149,16 +201,34 @@ async function createServer(): Promise<void> {
   const app = express();
   app.use(express.json());
 
-  app.get('/api/bot-status', (_req, res) => {
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({
+      ok: true,
+      service: 'SA DARK DOWNLOADER',
+      botStatus,
+      uptimeSeconds: Math.round((Date.now() - SERVER_STARTED_AT) / 1000),
+    });
+  });
+
+  app.get('/api/bot-status', async (_req, res) => {
+    let liveBotName = 'SA DARK DOWNLOADER';
+    try {
+      const cfgRes = await runBridgeCommand<{ settings?: { bot_name?: string } }>(['config_get'], 5000);
+      if (cfgRes.ok && cfgRes.data?.settings?.bot_name) {
+        liveBotName = cfgRes.data.settings.bot_name;
+      }
+    } catch {
+      // Fallback to default brand name
+    }
     res.json({
-      botName: process.env.BOT_NAME || 'SAHIL OFFICIAL DOWNLOADER',
+      botName: liveBotName,
       botUsername,
       status: botStatus,
-      adminIds: (process.env.ADMIN_IDS || '')
+      adminIds: cleanEnvValue(process.env.ADMIN_IDS)
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-      adminUsernames: (process.env.ADMIN_USERNAMES || '')
+      adminUsernames: cleanEnvValue(process.env.ADMIN_USERNAMES)
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -266,7 +336,7 @@ async function createServer(): Promise<void> {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[server] SAHIL OFFICIAL DOWNLOADER console listening on port ${PORT}`);
+    console.log(`[server] SA DARK DOWNLOADER console listening on port ${PORT}`);
     void fetchBotIdentity();
     startTelegramBot();
   });

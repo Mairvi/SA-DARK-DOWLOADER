@@ -34,7 +34,7 @@ class UserStats:
 
 
 DEFAULT_WELCOME_MESSAGE = (
-    "👋 Welcome to SAHIL OFFICIAL DOWNLOADER!\n\n"
+    "👋 Welcome to SA DARK DOWNLOADER!\n\n"
     "🎬 Download TikTok & YouTube videos easily.\n"
     "⚡ Fast processing\n"
     "🔥 High-quality downloads\n"
@@ -43,7 +43,7 @@ DEFAULT_WELCOME_MESSAGE = (
 
 DEFAULT_FORCE_JOIN_MESSAGE = (
     "🔒 Access Locked — Join Required Groups\n\n"
-    "To unlock SAHIL OFFICIAL DOWNLOADER, please join our required Telegram group(s) below and tap \"I Joined — Unlock Bot\"."
+    "To unlock SA DARK DOWNLOADER, please join the required Telegram group(s) below and tap \"✅ Verify\"."
 )
 
 
@@ -362,7 +362,7 @@ class Database:
             rows = await cursor.fetchall()
         raw = {str(r["key"]): str(r["value"]) for r in rows}
 
-        fallback_name = getattr(config, "bot_name", "SAHIL OFFICIAL DOWNLOADER") if config else "SAHIL OFFICIAL DOWNLOADER"
+        fallback_name = getattr(config, "bot_name", "SA DARK DOWNLOADER") if config else "SA DARK DOWNLOADER"
         fallback_dev = getattr(config, "developer_username", "@sahilmairvi") if config else "@sahilmairvi"
         fallback_support = getattr(config, "support_contact", "@sahilmairvi") if config else "@sahilmairvi"
 

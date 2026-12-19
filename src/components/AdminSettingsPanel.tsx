@@ -38,7 +38,7 @@ export default function AdminSettingsPanel() {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [settings, setSettings] = useState<BotSettings>({
-    bot_name: 'SAHIL OFFICIAL DOWNLOADER',
+    bot_name: 'SA DARK DOWNLOADER',
     developer_username: '@sahilmairvi',
     support_contact: '@sahilmairvi',
     welcome_message: '',
@@ -245,7 +245,7 @@ export default function AdminSettingsPanel() {
                 Required Groups to Unlock Bot
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Also editable directly on Telegram via <span className="font-mono">/admin</span> or <span className="font-mono">/groups</span> · {activeGroupsCount} active
+                Editable directly on Telegram via <span className="font-mono">/admin</span> only · {activeGroupsCount} active
               </p>
             </div>
             <button
@@ -263,33 +263,58 @@ export default function AdminSettingsPanel() {
           </div>
 
           <div className="p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end gap-3 pb-4 border-b border-slate-800">
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  How Many Groups Must Users Join? (0 = ALL Active Groups)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={settings.required_group_count}
-                  onChange={(e) =>
-                    setSettings((prev) => ({
-                      ...prev,
-                      required_group_count: Math.max(0, Number(e.target.value) || 0),
-                    }))
-                  }
-                  className="w-full sm:w-40 bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none"
-                />
+            <div className="space-y-3 pb-4 border-b border-slate-800">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                    How Many Groups Must Users Join? (0 = ALL Active Groups)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { label: 'ALL', value: 0 },
+                      { label: '1', value: 1 },
+                      { label: '2', value: 2 },
+                      { label: '3', value: 3 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        disabled={savingSettings}
+                        onClick={() => void handleSaveSettings({ required_group_count: preset.value })}
+                        className={`px-3 py-2 text-xs font-mono font-semibold rounded-lg border transition-colors ${
+                          settings.required_group_count === preset.value
+                            ? 'bg-sky-500/20 border-sky-500 text-sky-300'
+                            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={settings.required_group_count}
+                      onChange={(e) =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          required_group_count: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      aria-label="Custom required group count"
+                      className="w-24 bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={() => void handleSaveSettings({ required_group_count: settings.required_group_count })}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Save Count
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={savingSettings}
-                onClick={() => void handleSaveSettings({ required_group_count: settings.required_group_count })}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition-colors whitespace-nowrap shrink-0"
-              >
-                Save Required Count
-              </button>
             </div>
 
             <form onSubmit={(e) => void handleAddGroup(e)} className="space-y-3 pb-5 border-b border-slate-800">
@@ -334,7 +359,7 @@ export default function AdminSettingsPanel() {
 
             {groups.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
-                No required groups added yet. Once you add a group above (or via <span className="font-mono">/groups</span> in Telegram), non-admin users must join it to unlock the downloader bot.
+                No required groups added yet. Once you add a group above (or via <span className="font-mono">/admin</span> in Telegram), non-admin users must join and tap Verify to unlock the downloader bot.
               </div>
             ) : (
               <div className="divide-y divide-slate-800">
@@ -433,7 +458,7 @@ export default function AdminSettingsPanel() {
             <div>
               <h2 className="text-sm font-semibold text-slate-100">Bot Identity &amp; Messages</h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Syncs immediately with Telegram <span className="font-mono">/settings</span>
+                Syncs immediately with Telegram <span className="font-mono">/admin</span>
               </p>
             </div>
             <button

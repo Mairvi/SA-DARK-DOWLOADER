@@ -105,7 +105,7 @@ def force_join_keyboard(result: JoinCheckResult) -> InlineKeyboardMarkup:
         )
     builder.row(
         InlineKeyboardButton(
-            text="✅ I Joined — Unlock Bot",
+            text="✅ Verify",
             callback_data=ForceJoinCallback(action="verify").pack(),
         )
     )
